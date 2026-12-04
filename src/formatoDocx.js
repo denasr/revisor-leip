@@ -176,6 +176,15 @@ function porProporcion(id, ok, total, umbralCumple, umbralParcial, describir) {
 
 const normalizar = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z ]/g, "").trim();
 
+// "Pérez, J. y López, M. (2019). Título…" → "Pérez, J. y López, M. (2019)".
+// Sin año entre paréntesis, los primeros 40 caracteres.
+function etiquetaReferencia(texto) {
+  const t = texto.replace(/\s+/g, " ").trim();
+  const conAnio = t.match(/^(.{1,80}?\(\s*(?:\d{4}[a-z]?|s\.\s?f\.)[^)]{0,20}\))/i);
+  if (conAnio) return conAnio[1];
+  return t.length > 40 ? t.slice(0, 40).trimEnd() + "…" : t;
+}
+
 export function revisarFormatoDocx(buffer, parser = new DOMParser()) {
   const archivos = unzipSync(new Uint8Array(buffer), { filter: f => f.name.startsWith("word/") });
   const documento = leerXml(archivos, "word/document.xml", parser);
@@ -267,14 +276,23 @@ export function revisarFormatoDocx(buffer, parser = new DOMParser()) {
   if (iRef >= 0) {
     const siguiente = parrafos.findIndex((p, i) => i > iRef && p.nivelTitulo > 0 && p.nivelTitulo <= Math.max(1, parrafos[iRef].nivelTitulo || 1));
     const refs = parrafos.slice(iRef + 1, siguiente < 0 ? undefined : siguiente).filter(p => !p.enTabla && p.texto.length >= 25);
-    const claves = refs.map(p => normalizar(p.texto).slice(0, 20));
-    const desordenadas = claves.filter((c, i) => i > 0 && c.localeCompare(claves[i - 1], "es") < 0).length;
+    // Con el año en la clave: en APA, un mismo autor va de la obra más antigua a la más reciente.
+    const claves = refs.map(p => p.texto.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim().slice(0, 30));
+    const fueraDeOrden = claves.flatMap((c, i) => (i > 0 && c.localeCompare(claves[i - 1], "es") < 0 ? [i] : []));
+    const desordenadas = fueraDeOrden.length;
     const ordenOk = desordenadas <= 1;
     const cantidadOk = refs.length >= 50;
+    // Nombra las referencias fuera de lugar para que el estudiante no tenga que buscarlas.
+    const MAX_EJEMPLOS = 3;
+    const ejemplos = fueraDeOrden.slice(0, MAX_EJEMPLOS)
+      .map(i => `«${etiquetaReferencia(refs[i].texto)}» debería ir antes de «${etiquetaReferencia(refs[i - 1].texto)}»`);
+    const detalle = !desordenadas ? "en orden alfabético."
+      : `${desordenadas} fuera de orden alfabético: ${ejemplos.join("; ")}` +
+        (desordenadas > MAX_EJEMPLOS ? ` (y ${desordenadas - MAX_EJEMPLOS} más).` : ".");
     resultados.push(resultado(40,
       cantidadOk && ordenOk ? "Cumplido" : cantidadOk || ordenOk ? "Parcial" : "No cumplido",
-      `Medido en el Word: ${refs.length} referencias${cantidadOk ? "" : " (se piden al menos 50)"}; ` +
-      (ordenOk ? "en orden alfabético." : `${desordenadas} fuera de orden alfabético.`)));
+      `Medido en el Word: ${refs.length} referencias${cantidadOk ? "" : " (se piden al menos 50)"}; ${detalle}`));
   }
 
   // Criterio 42: sangría de 1.27 cm en la primera línea
