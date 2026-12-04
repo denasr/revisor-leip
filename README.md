@@ -19,6 +19,7 @@ revisor-leip/
 ├── src/
 │   ├── App.jsx            ← Interfaz principal React
 │   ├── dividirPdf.js      ← Divide los PDF grandes en partes de menos de 3.5 MB
+│   ├── formatoDocx.js     ← Mide el formato de un Word (fuente, interlineado, márgenes…) sin IA
 │   └── main.jsx           ← Punto de entrada
 ├── index.html
 ├── package.json

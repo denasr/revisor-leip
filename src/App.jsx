@@ -2,11 +2,12 @@ import { useState, useRef } from "react";
 import {
   UploadCloud, FileText, CheckCircle, AlertTriangle, XCircle,
   Search, Download, Copy, RefreshCw, Loader2, ChevronDown, ChevronUp,
-  BookOpen, Award, Lightbulb, BarChart3, FileCode, ClipboardPaste, FilePdf
+  BookOpen, Award, Lightbulb, BarChart3, FileCode, ClipboardPaste
 } from "lucide-react";
 
 import { CHECKLIST, SECCIONES, TOTAL } from "../lib/lista-cotejo.js";
 import { dividirPdf } from "./dividirPdf.js";
+import { revisarFormatoDocx } from "./formatoDocx.js";
 
 // ─────────────────────────────────────────────
 // HELPERS
@@ -110,7 +111,8 @@ function SeccionAccordion({ seccion, criterios }) {
             <div key={c.id} className="p-4 grid grid-cols-[1fr_auto] gap-4 items-start">
               <div>
                 <p className="text-sm text-slate-700 mb-1">{c.criterio}</p>
-                <p className="text-xs text-slate-500 italic">{c.observacion}</p>
+                <p className="text-xs text-slate-500 italic"
+                  style={c.medido ? { fontStyle: "normal", color: "#1e3a5f" } : undefined}>{c.observacion}</p>
               </div>
               <Badge estado={c.estado} />
             </div>
@@ -253,6 +255,15 @@ export default function App() {
 
       const fuente = await prepararFuente();
 
+      // Word: el formato (fuente, interlineado, márgenes…) se mide en el archivo,
+      // sin IA. Esos criterios reemplazan lo que estime Claude.
+      let formato = [];
+      if (modo === "archivo" && file.name.toLowerCase().endsWith(".docx")) {
+        setStatusMsg("Midiendo el formato del Word…");
+        try { formato = revisarFormatoDocx(await file.arrayBuffer()); }
+        catch (e) { console.warn("No se pudo medir el formato del Word:", e); }
+      }
+
       setStatusMsg(`Paso 1/2 · Evaluando ${TOTAL} criterios…`);
       const raw1 = await llamarAnalizar({ paso: "criterios", fuente });
 
@@ -262,9 +273,15 @@ export default function App() {
 
       const criteriosMap = {};
       (parte1.criterios || []).forEach(c => { criteriosMap[c.id] = c; });
-      const criteriosCompletos = CHECKLIST.map(item => criteriosMap[item.id] ?? {
-        id: item.id, seccion: item.seccion, criterio: item.criterio,
-        estado: "No encontrado", observacion: "No evaluado."
+      const medidos = new Map(formato.map(r => [r.id, r]));
+      const criteriosCompletos = CHECKLIST.map(item => {
+        const base = criteriosMap[item.id] ?? {
+          id: item.id, seccion: item.seccion, criterio: item.criterio,
+          estado: "No encontrado", observacion: "No evaluado."
+        };
+        const m = medidos.get(item.id);
+        return m ? { ...base, id: item.id, seccion: item.seccion, criterio: base.criterio ?? item.criterio,
+                     estado: m.estado, observacion: m.observacion, medido: true } : base;
       });
 
       const cum = criteriosCompletos.filter(c => c.estado === "Cumplido").length;
@@ -288,6 +305,7 @@ export default function App() {
       setResults({
         resumen: { ...parte1.resumen, cumplidos: cum, parciales: par, noCumplidos: noC, noEncontrados: noE, porcentaje: pct, valoracion: val },
         criterios: criteriosCompletos,
+        medidos: formato.length,
         recomendaciones
       });
       setActiveTab("resumen");
@@ -549,6 +567,11 @@ ${results.recomendaciones.map((r, i) => `${i + 1}. ${r.aspecto}\n   ¿Por qué? 
                         <MiniBar label="No encontrados" value={results.resumen.noEncontrados}  total={TOTAL} color="bg-slate-300" />
                         <div style={{ gridColumn: "1/-1", paddingTop: 6 }}>
                           <p style={{ fontSize: 12, color: "#94a3b8", fontStyle: "italic" }}>Total de criterios evaluados: {TOTAL}</p>
+                          {results.medidos > 0 && (
+                            <p style={{ fontSize: 12, color: "#1e3a5f", marginTop: 4 }}>
+                              {results.medidos} criterios de formato se midieron directamente en tu Word, sin IA. Aparecen en la pestaña "Por criterio" como "Medido en el Word".
+                            </p>
+                          )}
                         </div>
                       </div>
                     </div>
