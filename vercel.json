@@ -2,6 +2,9 @@
   "functions": {
     "api/analizar.js": {
       "maxDuration": 300
+    },
+    "api/subir.js": {
+      "maxDuration": 60
     }
   }
 }

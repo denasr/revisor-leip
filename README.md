@@ -12,9 +12,13 @@ y recibir retroalimentación automática basada en los 52 criterios de la Lista 
 ```
 revisor-leip/
 ├── api/
-│   └── analizar.js        ← Función serverless (proxy seguro a Anthropic)
+│   ├── analizar.js        ← Arma la petición a Claude (modelo y prompts fijos en el servidor)
+│   └── subir.js           ← Sube el PDF (o sus partes) a la Files API de Anthropic
+├── lib/
+│   └── lista-cotejo.js    ← Los 52 criterios y los prompts
 ├── src/
 │   ├── App.jsx            ← Interfaz principal React
+│   ├── dividirPdf.js      ← Divide los PDF grandes en partes de menos de 3.5 MB
 │   └── main.jsx           ← Punto de entrada
 ├── index.html
 ├── package.json
@@ -69,6 +73,6 @@ Comparte esa URL con tus estudiantes.
 ---
 
 ## Costo estimado por uso
-- Cada análisis completo consume ~2 llamadas a Claude Sonnet
+- Cada análisis completo consume ~2 llamadas a Claude Sonnet 5.5
 - Costo aproximado: $0.03–0.08 USD por documento analizado
 - Para 30 estudiantes = aprox. $2 USD por ciclo de revisión
