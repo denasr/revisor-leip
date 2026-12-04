@@ -1,0 +1,7 @@
+/* Tailwind sin su "preflight" (el reinicio de estilos del navegador):
+   la mayor parte de la app usa estilos en línea que cuentan con los
+   márgenes y tamaños por defecto. Solo se cargan el tema y las utilidades
+   (w-4, text-emerald-600, flex, rounded-full…) que usan los componentes. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);

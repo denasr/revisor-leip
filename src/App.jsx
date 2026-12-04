@@ -98,7 +98,7 @@ function SeccionAccordion({ seccion, criterios }) {
   return (
     <div className="border border-slate-200 rounded-xl overflow-hidden">
       <button onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 transition-colors text-left">
+        className="w-full flex items-center justify-between p-4 border-0 cursor-pointer font-[inherit] bg-slate-50 hover:bg-slate-100 transition-colors text-left">
         <div className="flex items-center gap-3">
           <span className="font-semibold text-slate-700 text-sm">{seccion}</span>
           <span className="text-xs text-slate-400">{cumplidos}/{criterios.length} criterios cumplidos</span>
